@@ -67,7 +67,9 @@ jobs:
         working-directory: toolframe-auth
         env:
           RELEASE_REF: ${{ inputs.release-ref || '' }}
-        run: python scripts/ci.py --release-ref "$RELEASE_REF" --output "$RUNNER_TEMP/auth-dist"
+        run: |
+          uvx prek==0.5.5 run ruff-check ruff-format --all-files --show-diff-on-failure
+          TOOLFRAME_CI_RUFF_CHECKED=1 python scripts/ci.py --release-ref "$RELEASE_REF" --output "$RUNNER_TEMP/auth-dist"
 
       - name: Save validated distributions
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -78,3 +80,9 @@ jobs:
             ${{ runner.temp }}/auth-dist/*.tar.gz
           if-no-files-found: error
           retention-days: 7
+
+  compatibility:
+    needs: validate
+    uses: ./.github/workflows/compatibility.yml
+    with:
+      wheel-artifact: toolframe-auth-dist
