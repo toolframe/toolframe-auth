@@ -68,8 +68,9 @@ the default `GITHUB_TOKEN` cannot read another private repository. Fork pull
 requests cannot access that secret and require publicly readable dependencies
 to pass. Checkout credentials are not persisted.
 
-Package validation checks Ruff lint and formatting. Dispatch `quality.yml`
-for a separate lint check.
+Package CI runs the Ruff hooks on tracked files, including Python scripts
+with a shebang and no filename extension. Dispatch `quality.yml` to run the
+same hooks separately.
 
 After package validation, `ci.yml` passes its distribution artifact to
 `compatibility.yml`. The minimum and latest supported SDKs each install and

@@ -183,10 +183,11 @@ def main():
             *dependency_wheels,
         )
         run("uv", "pip", "check", "--python", test_python)
-        ruff = (test_python, "-I", "-m", "ruff")
-        lint_paths = ("src", "tests", "scripts")
-        run(*ruff, "check", *lint_paths, cwd=source)
-        run(*ruff, "format", "--check", *lint_paths, cwd=source)
+        if os.environ.get("TOOLFRAME_CI_RUFF_CHECKED") != "1":
+            ruff = (test_python, "-I", "-m", "ruff")
+            lint_paths = ("src", "tests", "scripts")
+            run(*ruff, "check", *lint_paths, cwd=source)
+            run(*ruff, "format", "--check", *lint_paths, cwd=source)
         run(test_python, "-I", "-m", "pytest", "-q", cwd=source)
 
         smoke_env = workspace / "smoke-venv"
