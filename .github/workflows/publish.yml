@@ -17,11 +17,8 @@ jobs:
     with:
       release-ref: ${{ github.ref }}
 
-  compatibility:
-    uses: ./.github/workflows/compatibility.yml
-
   publish:
-    needs: [validate, compatibility]
+    needs: validate
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment:

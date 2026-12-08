@@ -41,8 +41,8 @@ license metadata. Twine 7.0.0 is pinned because 6.2.0 rejects metadata 2.5 emitt
 by the current allowed Hatchling build backend.
 
 The test environment installs all three wheels and the locked development
-dependencies, then runs `ruff check src tests scripts`, `pytest -q` and
-`uv pip check`. A separate environment installs only the auth wheel, the SDK
+dependencies, checks Ruff lint and formatting in `src`, `tests` and `scripts`,
+then runs `pytest -q` and `uv pip check`. A separate environment installs only the auth wheel, the SDK
 wheel and real runtime dependencies; it checks imports from `site-packages`,
 plugin entry-point loading, scrypt verification and dependency consistency.
 SQLite is required for the integration tests and as a service when auth is
@@ -67,6 +67,15 @@ require `TOOLFRAME_DEPENDENCIES_TOKEN` with read-only Contents access to both;
 the default `GITHUB_TOKEN` cannot read another private repository. Fork pull
 requests cannot access that secret and require publicly readable dependencies
 to pass. Checkout credentials are not persisted.
+
+Package validation checks Ruff lint and formatting. Dispatch `quality.yml`
+for a separate lint check.
+
+After package validation, `ci.yml` passes its distribution artifact to
+`compatibility.yml`. The minimum and latest supported SDKs each install and
+test that wheel. Publishing waits for both SDK checks and uploads the same
+distributions. A weekly run builds a wheel and checks the latest compatible
+SDK. A manual compatibility run builds one wheel for both SDK versions.
 
 `publish.yml` publishes to PyPI on manual dispatch only. Run it on an existing
 tag named exactly `v<project.version>`. A branch ref or mismatched tag fails the

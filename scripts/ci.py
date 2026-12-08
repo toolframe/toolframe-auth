@@ -183,17 +183,10 @@ def main():
             *dependency_wheels,
         )
         run("uv", "pip", "check", "--python", test_python)
-        run(
-            test_python,
-            "-I",
-            "-m",
-            "ruff",
-            "check",
-            "src",
-            "tests",
-            "scripts",
-            cwd=source,
-        )
+        ruff = (test_python, "-I", "-m", "ruff")
+        lint_paths = ("src", "tests", "scripts")
+        run(*ruff, "check", *lint_paths, cwd=source)
+        run(*ruff, "format", "--check", *lint_paths, cwd=source)
         run(test_python, "-I", "-m", "pytest", "-q", cwd=source)
 
         smoke_env = workspace / "smoke-venv"
