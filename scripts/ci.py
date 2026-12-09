@@ -1,7 +1,7 @@
-"""Run CI using temporary sources, pinned sibling wheels and fresh environments."""
+"""Validate the candidate against published dependencies in fresh environments."""
 
 import argparse
-import io
+import json
 import os
 import shlex
 import shutil
@@ -15,10 +15,6 @@ from email.parser import BytesParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEPENDENCIES = {
-    "toolframe-sdk": "539ced4dbdf9e303ec0f0205a35d65287a480b2a",
-    "toolframe-sql-sqlite": "d4f3fcf9d8145fd0dab3d57aad8a452fb5aa527b",
-}
 
 
 def validate_release_ref(ref, version):
@@ -55,10 +51,6 @@ def check_distributions(directory, source, project):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sdk-repo", type=Path, default=ROOT.parent / "toolframe-sdk")
-    parser.add_argument(
-        "--storage-repo", type=Path, default=ROOT.parent / "toolframe-sql-sqlite"
-    )
     parser.add_argument(
         "--output", type=Path, help="Empty directory for validated artifacts"
     )
@@ -104,53 +96,37 @@ def main():
             ROOT,
             source,
             ignore=shutil.ignore_patterns(
-                ".git", ".venv", "dist", "__pycache__", ".pytest_cache", ".ruff_cache"
-            ),
-        )
-        wheelhouse = workspace / "dependency-wheels"
-        for name, repository in (
-            ("toolframe-sdk", args.sdk_repo),
-            ("toolframe-sql-sqlite", args.storage_repo),
-        ):
-            destination = workspace / name
-            destination.mkdir()
-            archive = run(
-                "git",
-                "-C",
-                repository.resolve(),
-                "archive",
-                "--format=tar",
-                DEPENDENCIES[name],
-                stdout=subprocess.PIPE,
-            ).stdout
-            with tarfile.open(fileobj=io.BytesIO(archive)) as files:
-                files.extractall(destination, filter="data")
-            run(
-                "uv",
+                ".git",
+                ".venv",
+                "dist",
                 "build",
-                "--no-sources",
-                "--wheel",
-                "--out-dir",
-                wheelhouse,
-                destination,
-            )
-
-        requirements = workspace / "requirements.txt"
-        run(
-            "uv",
-            "export",
-            "--locked",
-            "--no-emit-local",
-            "--no-hashes",
-            "--output-file",
-            requirements,
-            cwd=source,
-            stdout=subprocess.DEVNULL,
+                ".local",
+                ".issues",
+                "__pycache__",
+                ".pytest_cache",
+                ".ruff_cache",
+            ),
         )
         distributions = workspace / "dist"
         # uv builds the wheel from the new sdist when neither format is specified.
         run("uv", "build", "--no-sources", "--out-dir", distributions, source)
         wheel, sdist = check_distributions(distributions, source, project)
+        selection = Path(
+            os.environ.get("TOOLFRAME_CI_SELECTION", workspace / "selection")
+        ).resolve()
+        constraints = workspace / "wheel-constraints.txt"
+        run(
+            sys.executable,
+            source / "scripts/ci_dependencies.py",
+            "select",
+            wheel,
+            selection,
+            "--install-constraints",
+            constraints,
+        )
+        selected_sdk = json.loads((selection / "selection.json").read_text())[
+            "packages"
+        ]["toolframe-sdk"]["version"]
         run(
             "uv",
             "tool",
@@ -168,8 +144,6 @@ def main():
         test_env = workspace / "test-venv"
         run("uv", "venv", "--python", sys.executable, test_env)
         test_python = test_env / "bin/python"
-        dependency_wheels = sorted(wheelhouse.glob("*.whl"))
-        assert len(dependency_wheels) == 2
         run(
             "uv",
             "pip",
@@ -177,10 +151,12 @@ def main():
             "--python",
             test_python,
             "--no-sources",
-            "--requirements",
-            requirements,
+            "--constraint",
+            constraints,
+            "--group",
+            "dev",
             wheel,
-            *dependency_wheels,
+            cwd=source,
         )
         run("uv", "pip", "check", "--python", test_python)
         if os.environ.get("TOOLFRAME_CI_RUFF_CHECKED") != "1":
@@ -193,7 +169,6 @@ def main():
         smoke_env = workspace / "smoke-venv"
         run("uv", "venv", "--python", sys.executable, smoke_env)
         smoke_python = smoke_env / "bin/python"
-        sdk_wheel = next(wheelhouse.glob("toolframe_sdk-*.whl"))
         run(
             "uv",
             "pip",
@@ -202,9 +177,8 @@ def main():
             smoke_python,
             "--no-sources",
             "--constraints",
-            requirements,
+            constraints,
             wheel,
-            sdk_wheel,
         )
         run("uv", "pip", "check", "--python", smoke_python)
         run(
@@ -223,7 +197,7 @@ from toolframe_auth.crypto import new_verifier, verifier
 location = pathlib.Path(toolframe_auth.__file__).resolve()
 assert location.is_relative_to(pathlib.Path(sys.prefix).resolve())
 assert metadata.version("toolframe-auth") == sys.argv[1]
-assert metadata.version("toolframe-sdk") == "0.4.1"
+assert metadata.version("toolframe-sdk") == sys.argv[2]
 entry_point, = metadata.distribution("toolframe-auth").entry_points
 assert entry_point.group == "toolframe.plugins" and entry_point.name == "auth"
 assert entry_point.load() is plugin
@@ -235,6 +209,7 @@ assert verifier("wrong-password", salt) != hashed
 print(f"Wheel import, plugin entry point and scrypt passed: {location}")
 """,
             project["version"],
+            selected_sdk,
         )
         run("uv", "pip", "freeze", "--python", smoke_python)
         if output:

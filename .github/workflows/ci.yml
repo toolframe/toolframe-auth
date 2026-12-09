@@ -11,13 +11,6 @@ on:
         description: Require this ref to match the package version before validation
         type: string
         default: ""
-    secrets:
-      TOOLFRAME_READ_TOKEN:
-        description: Optional read-only token for private sibling repositories
-        required: false
-      TOOLFRAME_DEPENDENCIES_TOKEN:
-        description: Optional read-only token for private sibling repositories
-        required: false
 
 permissions:
   contents: read
@@ -34,24 +27,6 @@ jobs:
           path: toolframe-auth
           persist-credentials: false
 
-      - name: Check out the pinned SDK
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ vars.TOOLFRAME_REPOSITORY_OWNER || github.repository_owner }}/toolframe-sdk
-          ref: 539ced4dbdf9e303ec0f0205a35d65287a480b2a
-          path: toolframe-sdk
-          token: ${{ secrets.TOOLFRAME_READ_TOKEN || secrets.TOOLFRAME_DEPENDENCIES_TOKEN || github.token }}
-          persist-credentials: false
-
-      - name: Check out the pinned SQLite provider
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ vars.TOOLFRAME_REPOSITORY_OWNER || github.repository_owner }}/toolframe-sql-sqlite
-          ref: d4f3fcf9d8145fd0dab3d57aad8a452fb5aa527b
-          path: toolframe-sql-sqlite
-          token: ${{ secrets.TOOLFRAME_READ_TOKEN || secrets.TOOLFRAME_DEPENDENCIES_TOKEN || github.token }}
-          persist-credentials: false
-
       - name: Set up Python
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
@@ -66,10 +41,12 @@ jobs:
       - name: Lint, test, build and install the distributions
         working-directory: toolframe-auth
         env:
+          TOOLFRAME_CI_SELECTION: ${{ runner.temp }}/dependency-selection/latest
           RELEASE_REF: ${{ inputs.release-ref || '' }}
         run: |
           uvx prek==0.5.5 run ruff-check ruff-format --all-files --show-diff-on-failure
           TOOLFRAME_CI_RUFF_CHECKED=1 python scripts/ci.py --release-ref "$RELEASE_REF" --output "$RUNNER_TEMP/auth-dist"
+          (cd "$RUNNER_TEMP/auth-dist" && sha256sum *.whl *.tar.gz) > "$RUNNER_TEMP/dependency-selection/candidate.sha256"
 
       - name: Save validated distributions
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -81,8 +58,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Save the verified PyPI selection
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: toolframe-pypi-selection
+          path: ${{ runner.temp }}/dependency-selection
+          if-no-files-found: error
+          retention-days: 7
+
   compatibility:
     needs: validate
     uses: ./.github/workflows/compatibility.yml
     with:
       wheel-artifact: toolframe-auth-dist
+      selection-artifact: toolframe-pypi-selection

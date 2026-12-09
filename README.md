@@ -18,7 +18,7 @@ Auth owns identity and permission records; Core enforces access at each entrance
 In a running [Toolframe application](https://github.com/toolframe/toolframe-core#readme) with an active SQL provider:
 
 ```sh
-toolframe --home APP plugin add pypi:toolframe-auth==0.3.2 --enable
+toolframe --home APP plugin add 'pypi:toolframe-auth>=0.3.1,<0.4' --enable
 ```
 
 Install [Dashboard Auth](https://github.com/toolframe/toolframe-dashboard-auth)
