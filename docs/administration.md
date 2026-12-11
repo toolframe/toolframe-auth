@@ -16,6 +16,21 @@ New passwords accept 8–32 characters; omitted passwords generate a random
 32-character secret. Existing longer passwords issued by 0.1.0 can still log in.
 The password-length policy preserves existing password records and sessions.
 
+## Environment overrides
+
+Environment overrides require a Core version that reads `x-toolframe-env` and
+an Auth version that marks these fields. Set any of the following variables in
+Core's environment to override the matching `[plugins.auth.config]` setting.
+
+```sh
+export TOOLFRAME_PLUGIN__AUTH__IDENTITY_PROVIDER=oidc-auth
+export TOOLFRAME_PLUGIN__AUTH__SESSION_IDLE_SECONDS=3600
+export TOOLFRAME_PLUGIN__AUTH__SESSION_MAX_SECONDS=86400
+```
+
+When a variable is unset, the TOML setting or plugin default applies. Define
+federated admission rules in the TOML `federated_identities` array.
+
 ## Federated users and agent grants
 
 Enable `toolframe-oidc-auth` for OIDC login. Auth remains the local identity and

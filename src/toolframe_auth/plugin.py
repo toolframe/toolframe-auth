@@ -437,6 +437,7 @@ plugin = PluginDefinition(
             "identity_provider": {
                 "type": "string",
                 "pattern": "^[a-z][a-z0-9-]{0,63}$",
+                "x-toolframe-env": True,
             },
             "federated_identities": {
                 "type": "array",
@@ -461,11 +462,13 @@ plugin = PluginDefinition(
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 31536000,
+                "x-toolframe-env": True,
             },
             "session_max_seconds": {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 31536000,
+                "x-toolframe-env": True,
             },
         },
         "additionalProperties": False,
