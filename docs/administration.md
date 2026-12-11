@@ -18,9 +18,9 @@ The password-length policy preserves existing password records and sessions.
 
 ## Environment overrides
 
-Environment overrides require a Core version that reads `x-toolframe-env` and
-an Auth version that marks these fields. Set any of the following variables in
-Core's environment to override the matching `[plugins.auth.config]` setting.
+Environment overrides require Core 0.9.0 or later and Auth 0.3.3 or later.
+Set any of the following variables in Core's environment to override the
+matching `[plugins.auth.config]` setting.
 
 ```sh
 export TOOLFRAME_PLUGIN__AUTH__IDENTITY_PROVIDER=oidc-auth
