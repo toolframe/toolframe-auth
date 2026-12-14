@@ -13,6 +13,8 @@
 Manage access passwords, browser sessions, federated users and agent grants.
 Auth owns identity and permission records; Core enforces access at each entrance.
 
+[Toolframe Docs](https://toolframe.github.io/toolframe-docs/) · [Grant read-only access](https://toolframe.github.io/toolframe-docs/plugins/auth/)
+
 ## Quick start
 
 In a running [Toolframe application](https://github.com/toolframe/toolframe-core#readme) with an active SQL provider:
